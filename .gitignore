@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+wheels/
+*.egg-info/
+.eggs/
+*.egg
+
+# Virtuelle Umgebungen
+.venv/
+venv/
+env/
+ENV/
+
+# Lokale Einstellungen und Geheimnisse
+.env
+.env.*
+!.env.example
+
+# Lokale Übungsdaten (PDFs und ähnliches, nicht ins Repository)
+daten/
+
+# Tests und Hilfscaches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Editoren und IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Betriebssystem
+.DS_Store
+Thumbs.db
+Desktop.ini
