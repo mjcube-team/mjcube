@@ -5,6 +5,7 @@ on:
     types: [opened, synchronize, reopened, closed]
     paths:
       - "blog/**"
+      - ".github/workflows/blog-preview.yml"
 
 permissions:
   contents: read
@@ -31,6 +32,19 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
+      - name: Check Cloudflare preview secrets
+        id: cf
+        env:
+          CF_TOKEN: ${{ secrets.CF_BLOG_PREVIEW_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CF_BLOG_PREVIEW_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Cloudflare preview deploy: CF_BLOG_PREVIEW_API_TOKEN and/or CF_BLOG_PREVIEW_ACCOUNT_ID not configured."
+          fi
+
       - name: Build blog
         uses: modelcontextprotocol/actions/hugo-build@main
         with:
@@ -38,6 +52,7 @@ jobs:
           mode: preview
 
       - name: Deploy preview
+        if: steps.cf.outputs.available == 'true'
         uses: modelcontextprotocol/actions/cloudflare-pages-preview/deploy@main
         with:
           directory: blog/public
@@ -53,7 +68,22 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - uses: modelcontextprotocol/actions/cloudflare-pages-preview/cleanup@main
+      - name: Check Cloudflare preview secrets
+        id: cf
+        env:
+          CF_TOKEN: ${{ secrets.CF_BLOG_PREVIEW_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CF_BLOG_PREVIEW_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Cloudflare preview cleanup: CF_BLOG_PREVIEW_API_TOKEN and/or CF_BLOG_PREVIEW_ACCOUNT_ID not configured."
+          fi
+
+      - name: Cleanup preview
+        if: steps.cf.outputs.available == 'true'
+        uses: modelcontextprotocol/actions/cloudflare-pages-preview/cleanup@main
         with:
           project-name: mcp-blog-preview
           api-token: ${{ secrets.CF_BLOG_PREVIEW_API_TOKEN }}
