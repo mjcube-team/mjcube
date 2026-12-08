@@ -1,6 +1,6 @@
 # So arbeiten wir in diesem Repository
 
-Diese Datei beschreibt den gemeinsamen Git-Ablauf. Die Begriffe Branch, Commit, Pull Request, Review, Merge und `.gitignore` sind in der [README](README.md) erklärt. Hier stehen die Schritte mit konkreten Befehlen.
+Diese Datei beschreibt den gemeinsamen Git-Ablauf. Die Begriffe Branch, Commit, Pull Request, Review, Merge und `.gitignore` sind in der [README](../README.md) erklärt. Hier stehen die Schritte mit konkreten Befehlen.
 
 ## Einmalig: Repository holen
 
@@ -9,7 +9,7 @@ git clone https://github.com/mjcube-team/mjcube.git
 cd mjcube
 ```
 
-Legt bei Bedarf eine lokale `.env` an (Vorlage: `.env.example`). Diese Datei bleibt bei euch und wird durch `.gitignore` nicht mit hochgeladen.
+Legt bei Bedarf eine lokale `.env` an (Vorlage: [`.env.example`](../.env.example) im Repository-Stamm). Diese Datei bleibt bei euch und wird durch `.gitignore` nicht mit hochgeladen.
 
 ## Der Ablauf für eine Aufgabe
 
@@ -26,7 +26,7 @@ git switch -c KAN-52-mcp-server-jonas
 Dann arbeiten, die gewünschten Dateien vormerken und den Zwischenstand speichern. In der Commit-Nachricht steht der Jira-Schlüssel vorn:
 
 ```bash
-git add uebungen/jonas/
+git add projekt/uebungen/jonas/
 git commit -m "KAN-52 erster Entwurf des MCP-Servers"
 git push -u origin KAN-52-mcp-server-jonas
 ```
@@ -60,5 +60,5 @@ Weitere typische Befehle sind `#time` für gebuchten Aufwand und `#done`, um den
 - Nicht direkt nach `main` pushen.
 - Keine Geheimnisse, keine API-Schlüssel, keine Passwörter und keine echten Kundendaten oder Firmendokumente ins Repository. Eine `.env` bleibt lokal; ins Repository gehört höchstens `.env.example` ohne echte Werte.
 - Übungs-PDFs liegen lokal im Ordner `daten/`, der ignoriert wird. Nur selbst erzeugte oder frei verfügbare Dateien, keine privaten Postfächer.
-- Eigener Übungs-Code liegt unter `uebungen/<name>/`. Den Code schreibt ihr selbst, es gibt keine Vorlagen dafür.
+- Eigener Übungs-Code liegt unter `projekt/uebungen/<name>/`. Den Code schreibt ihr selbst, es gibt keine Vorlagen dafür. Der gemeinsame plain MCP-Server liegt im Repository-Stamm (`server.py`).
 - In Commit-Nachrichten, Branch-Namen und Pull-Request-Titeln steht der Jira-Schlüssel.

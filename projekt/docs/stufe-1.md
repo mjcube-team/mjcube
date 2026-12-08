@@ -35,7 +35,7 @@ Die unversionierten Adressen der MCP-Dokumentation haben am 3. Dezember 2026 auf
 | 6 | Sa 12.12.2026 | [KAN-18](https://maxileukam.atlassian.net/browse/KAN-18) | Chunking verstehen und Mini-Übung beginnen |
 | 7 | So 13.12.2026 | [KAN-19](https://maxileukam.atlassian.net/browse/KAN-19) | Mini-Übung beenden und Teach-back vorbereiten |
 
-Die Mini-Übung hat eigene Vorgänge: [KAN-51](https://maxileukam.atlassian.net/browse/KAN-51) Maxi, [KAN-52](https://maxileukam.atlassian.net/browse/KAN-52) Jonas, [KAN-53](https://maxileukam.atlassian.net/browse/KAN-53) Julian Claßen, [KAN-54](https://maxileukam.atlassian.net/browse/KAN-54) Julian Mitterer. Die Aufgabentexte liegen unter `uebungen/<name>/`. Die Vorträge sind [KAN-55](https://maxileukam.atlassian.net/browse/KAN-55) bis [KAN-58](https://maxileukam.atlassian.net/browse/KAN-58), den gemeinsamen Termin organisiert Maxi unter [KAN-59](https://maxileukam.atlassian.net/browse/KAN-59).
+Die Mini-Übung hat eigene Vorgänge: [KAN-51](https://maxileukam.atlassian.net/browse/KAN-51) Maxi, [KAN-52](https://maxileukam.atlassian.net/browse/KAN-52) Jonas, [KAN-53](https://maxileukam.atlassian.net/browse/KAN-53) Julian Claßen, [KAN-54](https://maxileukam.atlassian.net/browse/KAN-54) Julian Mitterer. Die Aufgabentexte liegen unter `projekt/uebungen/<name>/`. Die Vorträge sind [KAN-55](https://maxileukam.atlassian.net/browse/KAN-55) bis [KAN-58](https://maxileukam.atlassian.net/browse/KAN-58), den gemeinsamen Termin organisiert Maxi unter [KAN-59](https://maxileukam.atlassian.net/browse/KAN-59).
 
 Fertig ist Stufe 1, wenn alle vier Tag 1 bis Tag 7 erledigt haben, jede Person einen eigenen winzigen MCP-Server für einen lokalen PDF-Ordner mit dem MCP Inspector getestet hat, ein anderes Teammitglied den Server starten, den Ordner sehen und eine Datei lesen konnte und der Teach-back-Termin stattgefunden hat.
 
@@ -105,7 +105,7 @@ Fertig, wenn der offene Rest von Tag 4 erledigt ist, der Hugging-Face-Beitrag ge
 
 ## Tag 6 · Samstag, 12. Dezember · [KAN-18](https://maxileukam.atlassian.net/browse/KAN-18)
 
-In der ersten Stunde lest ihr, warum die Art des Zerlegens die späteren Antworten stark beeinflusst: zu große Stücke verwässern die Suche, zu kleine reißen den Zusammenhang. Plant dafür etwa 40 Minuten. Die restliche Zeit beginnt die Mini-Übung, die ihr an Tag 7 beendet. Den Aufgabentext findet ihr in eurem Ordner unter `uebungen/` und in eurem Jira-Vorgang.
+In der ersten Stunde lest ihr, warum die Art des Zerlegens die späteren Antworten stark beeinflusst: zu große Stücke verwässern die Suche, zu kleine reißen den Zusammenhang. Plant dafür etwa 40 Minuten. Die restliche Zeit beginnt die Mini-Übung, die ihr an Tag 7 beendet. Den Aufgabentext findet ihr in eurem Ordner unter `projekt/uebungen/` und in eurem Jira-Vorgang.
 
 Pflichtquellen (etwa 40 Minuten):
 
