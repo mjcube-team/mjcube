@@ -1,0 +1,27 @@
+[project]
+name = "mjcube"
+version = "0.1.0"
+description = "MJCube – interner Datenraum mit Crawler und MCP-Zugang für den deutschen Mittelstand"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+  { name = "MJCube Team" },
+]
+dependencies = [
+  "mcp[cli]>=2.3.0",
+]
+
+[project.scripts]
+mjcube-ingest = "mjcube.cli:ingest_main"
+mjcube-mcp = "mjcube.cli:mcp_main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mjcube"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src" = ""
