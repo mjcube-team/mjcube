@@ -1,38 +1,74 @@
-# Model Context Protocol (MCP)
+# MJCube
 
-_Just heard of MCP and not sure where to start? Check out our [documentation website](https://modelcontextprotocol.io)._
+Interner **Datenraum** für den deutschen Mittelstand: ein Crawler liest Firmendaten ein, baut Index + Metadaten + Rechte auf, und stellt sie über einen **MCP-Server** beliebigen KI-Hosts bereit (Cursor, Claude, Copilot, …).
 
-This repo contains the:
+Quelle der Architektur: Team-Wissensgrundlage Stufe 1 (*MCP, RAG und Datenräume*, 6.12.2026).
 
-- MCP specification
-- MCP protocol schema
-- Official MCP documentation
+## Architektur (Stufe 1)
 
-The schema is [defined in TypeScript](schema/2026-07-28/schema.ts) first, but
-[made available as JSON Schema](schema/2026-07-28/schema.json) as well, for wider
-compatibility.
+```
+Quellen → Konnektoren → Extraktion → Normalisierung (+ ACL)
+       → Chunking / Index (FTS) → Speicher
+       → MCP-Server (suche, Dokument-Ressourcen, Audit)
+```
 
-The official MCP documentation is built using Mintlify and available at
-[modelcontextprotocol.io](https://modelcontextprotocol.io).
+Stufe 1 liefert absichtlich eine **schlanke Basis**:
 
-## Authors
+- Filesystem-Konnektor (Musterfirma)
+- SQLite-Volltextsuche (FTS5) als RAG-Ersatz ohne schwere Embedding-Deps
+- Lesende MCP-Tools + Ressourcen, Rechtefilter, Audit-Log
+- Synthetische Testdaten „Musterfirma GmbH“
 
-The Model Context Protocol was created by David Soria Parra ([@dsp](https://github.com/dsp)) and Justin Spahr-Summers ([@jspahrsummers](https://github.com/jspahrsummers)).
+Optional später: Graph/Drive/ERP-Konnektoren, pgvector, Streamable HTTP + OAuth, EDC-Connector.
 
-## Contributing
+## Schnellstart (Windows)
 
-Contributions are made through [working groups](https://modelcontextprotocol.io/community/working-interest-groups)
-and issues:
+```powershell
+cd C:\Users\maxil\Documents\MjCube
+py -3 -m venv .venv
+.\.venv\Scripts\pip install -e .
+.\.venv\Scripts\mjcube-ingest
+.\.venv\Scripts\mjcube-mcp
+```
 
-- **Changes to the specification** are discussed and approved in the relevant working group
-  before a pull request or [SEP](https://modelcontextprotocol.io/community/sep-guidelines) is opened.
-- **Pull requests** may only be opened by members of the `modelcontextprotocol` GitHub organization.
-- **Everyone else** can report bugs and problems by
-  [opening an issue](https://github.com/modelcontextprotocol/modelcontextprotocol/issues/new/choose)
-  or get involved by joining a working group.
+## Cursor MCP
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for details.
+In `%USERPROFILE%\.cursor\mcp.json`:
 
-## License
+```json
+{
+  "mcpServers": {
+    "mjcube": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "C:\\Users\\maxil\\Documents\\MjCube\\.venv\\Scripts\\mjcube-mcp.exe"
+      ]
+    }
+  }
+}
+```
 
-This project is licensed under the [MIT License](LICENSE).
+Danach: Cursor → Settings → MCP → `mjcube` aktivieren.
+
+## MCP-Tools
+
+| Tool / Ressource | Zweck |
+| --- | --- |
+| `suche(frage, max_treffer?, nutzer?)` | RAG-ähnliche Suche über den Index, ACL-gefiltert |
+| `kb://dokument/{doc_id}` | Volltext eines Dokuments |
+| `list_quellen` | Indexierte Quellen auflisten |
+
+Nur **lesende** Aktionen (Prompt-Injection-Risiko begrenzen).
+
+## Repo-Layout
+
+- `src/mjcube/` – Konnektoren, Pipeline, Store, MCP-Server
+- `data/musterfirma/` – synthetische Firmendokumente
+- `docs/architecture.md` – Architekturkurzfassung
+- `scripts/` – Hilfsskripte
+
+## Team
+
+Maximilian Leukam · Julian Claßen · Julian Mitterer · Jonas Schröder  
+Universität Passau, B.Sc. Artificial Intelligence
