@@ -1,0 +1,19 @@
+{{- /*
+  Homepage: a short intro, then every post. This is the only full list of
+  posts on the site. /posts/ and /archives/ redirect here (see
+  content/posts/_index.md and the aliases in content/_index.md).
+*/ -}}
+{{- define "main" }}
+
+{{- with site.Params.homeInfoParams }}
+<header class="home-intro">
+  <h1>{{ .Title | markdownify }}</h1>
+  <div class="home-intro-text">{{ .Content | markdownify }}</div>
+</header>
+{{- end }}
+
+{{- $pages := where site.RegularPages "Type" "in" site.Params.mainSections }}
+{{- $pages = where $pages "Params.hiddenInHomeList" "!=" "true" }}
+{{- partial "post_list.html" $pages }}
+
+{{- end }}{{- /* end main */ -}}

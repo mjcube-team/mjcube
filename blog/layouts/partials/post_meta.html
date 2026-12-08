@@ -1,0 +1,14 @@
+{{- partial "post_when.html" (dict "page" . "format" (default "Jan 2, 2006" site.Params.DateFormat)) }}
+{{- if not (.Param "hideAuthor") }}
+{{- with (partial "authors.html" .) }}
+<ul class="authors">
+  {{- range . }}
+  <li class="author">
+    <span class="author-name">{{ .name }}</span>
+    {{- /* A column is as wide as its longest unwrapped line, so a line break in a long role is kept. */ -}}
+    {{- with .role }} <span class="author-role">{{ range $i, $line := split . "\n" }}{{ if $i }}<br>{{ end }}{{ trim $line " " }}{{ end }}</span>{{ end }}
+  </li>
+  {{- end }}
+</ul>
+{{- end }}
+{{- end -}}
