@@ -30,7 +30,7 @@ def ingest_main() -> None:
         count += 1
         print(f"indexed {doc.source_id}")
     store.close()
-    print(f"done: {count} documents → {args.db}")
+    print(f"done: {count} documents -> {args.db}")
 
 
 def mcp_main() -> None:
