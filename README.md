@@ -83,6 +83,20 @@ all smoke tests passed
 
 If this passes, your setup is complete.
 
+### 5. Optional: MCP tool playground (local web UI)
+
+With the HTTP server already running on port 8000, start the developer playground:
+
+```powershell
+.\.venv\Scripts\mjcube-mcp-http --host 127.0.0.1 --port 8000
+# other terminal:
+.\.venv\Scripts\python scripts\mcp_test_ui.py
+```
+
+Open [http://127.0.0.1:8765/](http://127.0.0.1:8765/). The UI loads tools from the MCP endpoint, lets you edit JSON arguments, inspect `inputSchema`, copy a client/curl snippet, and run `call_tool` with latency in the response panel (`Ctrl+Enter`).
+
+![MJCube MCP playground — search tool with JSON args and structured response](docs/images/mcp-playground.png)
+
 ## Running the MCP server
 
 ### stdio (local, single user)
@@ -178,6 +192,8 @@ All tools are read-only, and every call is written to the audit log. `principal`
 - `docs/mcp-server.md` – MCP server reference (transports, configuration, clients)
 - `docs/architecture.md` – architecture summary
 - `scripts/smoke_mcp.py` – end-to-end smoke test
+- `scripts/mcp_test_ui.py` – local developer playground for MCP tools (see screenshot above)
+- `docs/images/mcp-playground.png` – playground screenshot used in this README
 
 ## Team
 
