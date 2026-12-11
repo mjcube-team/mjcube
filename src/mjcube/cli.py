@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import sys
 from pathlib import Path
 
 from mjcube.connectors.filesystem import FilesystemConnector
@@ -7,7 +9,7 @@ from mjcube.store.sqlite_store import DocumentStore
 
 ROOT = Path(__file__).resolve().parents[2]
 MUSTER = ROOT / "data" / "musterfirma"
-DB = ROOT / "data" / "index" / "mjcube.db"
+DB = Path(os.environ.get("MJCUBE_DB", ROOT / "data" / "index" / "mjcube.db"))
 
 
 def ingest_main() -> None:
@@ -15,10 +17,17 @@ def ingest_main() -> None:
     import argparse
 
     parser = argparse.ArgumentParser(description="MJCube ingest")
-    parser.add_argument("--root", type=Path, default=MUSTER)
-    parser.add_argument("--db", type=Path, default=DB)
+    parser.add_argument(
+        "--root", type=Path, default=MUSTER, help="Folder to index (default: data/musterfirma)"
+    )
+    parser.add_argument(
+        "--db", type=Path, default=DB, help="SQLite index path (default: $MJCUBE_DB or data/index/mjcube.db)"
+    )
     parser.add_argument("--reset", action="store_true", help="Clear index before ingest")
     args = parser.parse_args()
+
+    if not args.root.is_dir():
+        parser.error(f"--root {args.root} is not a folder (run from the repo root or pass an absolute path)")
 
     connector = FilesystemConnector(args.root)
     store = DocumentStore(args.db)
@@ -37,10 +46,26 @@ def _csv(value: str | None) -> list[str]:
     return [v.strip() for v in (value or "").split(",") if v.strip()]
 
 
+def _warn_if_index_empty() -> None:
+    from mjcube.mcp_server.server import DEFAULT_DB
+
+    # stdout carries the stdio MCP protocol, so diagnostics must go to stderr.
+    store = DocumentStore(DEFAULT_DB)
+    try:
+        empty = not store.list_sources()
+    finally:
+        store.close()
+    if empty:
+        print(
+            f"mjcube: warning: index {DEFAULT_DB} is empty; "
+            "tools will return no results. Run `mjcube-ingest --reset` first.",
+            file=sys.stderr,
+        )
+
+
 def mcp_main(default_transport: str | None = None) -> None:
     """Run the MCP server over stdio (default) or Streamable HTTP."""
     import argparse
-    import os
 
     env = os.environ
     parser = argparse.ArgumentParser(description="MJCube MCP server")
@@ -69,6 +94,7 @@ def mcp_main(default_transport: str | None = None) -> None:
         help="Allow binding a non-loopback host without MJCUBE_HTTP_TOKEN",
     )
     args = parser.parse_args()
+    _warn_if_index_empty()
 
     if args.transport == "stdio":
         from mjcube.mcp_server.server import run as run_stdio

@@ -1,6 +1,6 @@
 # Authentic test dataset
 
-Public, redistributable company and industrial knowledge under `data/authentic/` for exercising MJCube ingest, ACL filtering, and MCP search — **not** the synthetic Musterfirma sample.
+Public, redistributable company and industrial knowledge under `data/authentic/` for exercising MJCube ingest, ACL filtering, and MCP search — **not** the synthetic Musterfirma sample (`data/musterfirma/`, the default). Setup steps are in the [README](../README.md); how ingest fits into the pipeline is in [architecture.md](architecture.md).
 
 ## Contents
 
@@ -15,19 +15,32 @@ Public, redistributable company and industrial knowledge under `data/authentic/`
 
 ## Ingest
 
-Stop any process that holds `data/index/mjcube.db`, then from the repo root:
+Stop any process that holds `data/index/mjcube.db` (including an MCP server started by Cursor), then from the repo root:
 
 ```powershell
+# Windows
 .\.venv\Scripts\mjcube-ingest --reset --root data\authentic
 .\.venv\Scripts\mjcube-mcp-http --host 127.0.0.1 --port 8000
 ```
 
-Useful smoke queries: `Aluminium-Sandguss`, `Richtpreise`, `FANUC`, `Karriere`.
+```bash
+# macOS / Linux
+.venv/bin/mjcube-ingest --reset --root data/authentic
+.venv/bin/mjcube-mcp-http --host 127.0.0.1 --port 8000
+```
 
-Back to the synthetic sample:
+Or on any OS: `python scripts/dev.py ingest --root data/authentic`.
+
+Useful queries to try (in the [playground](../README.md#mcp-tool-playground-local-web-ui) or Cursor): `Aluminium-Sandguss`, `Richtpreise`, `FANUC`, `Karriere`.
+
+Back to the synthetic sample (required before `scripts/smoke_mcp.py`, which searches for a Musterfirma document):
 
 ```powershell
-.\.venv\Scripts\mjcube-ingest --reset --root data\musterfirma
+.\.venv\Scripts\mjcube-ingest --reset --root data\musterfirma      # Windows
+```
+
+```bash
+.venv/bin/mjcube-ingest --reset --root data/musterfirma            # macOS / Linux
 ```
 
 ## Sources and licenses
