@@ -50,7 +50,8 @@ def setup(_: list[str]) -> None:
         print(f"+ create venv {VENV}", flush=True)
         try:
             venv.create(VENV, with_pip=True)
-        except Exception as exc:  # noqa: BLE001
+        # Debian's patched venv calls sys.exit() when ensurepip is missing.
+        except (Exception, SystemExit) as exc:  # noqa: BLE001
             shutil.rmtree(VENV, ignore_errors=True)
             sys.exit(
                 f"dev: could not create venv ({exc}). "

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .base import Connector, DocumentRecord
 
-# Synthetic ACL map for Musterfirma (principal → allowed path prefixes)
+# Per-corpus ACL map: file path or top-level folder (or "*") → allowed principals
 DEFAULT_ACL_FILE = "acls.json"
 
 
