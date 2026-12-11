@@ -20,7 +20,7 @@ MJCube sitzt **innerhalb** des Unternehmens:
 | 3 Normalisierung | Metadaten, PII-Marker, ACL-Übernahme |
 | 4 Chunking & Embedding | Chunking + SQLite FTS5 (Vektor/pgvector später) |
 | 5 Speicher | `documents` + `acls` + `docs_fts` |
-| 6 MCP | Tools `suche`, `list_quellen`; Resource `kb://dokument/{id}`; Audit-Log |
+| 6 MCP | Tools `search`, `list_sources`; Resource `kb://document/{id}`; Audit-Log; stdio + Streamable HTTP ([mcp-server.md](mcp-server.md)) |
 
 ## Sicherheit (PDF §1.5)
 
@@ -33,5 +33,5 @@ MJCube sitzt **innerhalb** des Unternehmens:
 
 - Microsoft Graph / Google Drive Konnektoren (`list_changes` / Delta)
 - pgvector oder hybrides Retrieval
-- Streamable HTTP + OAuth für entfernte Hosts
+- OAuth / Token→Principal-Mapping für entfernte Hosts (Streamable HTTP mit Shared Token ist da)
 - Realistischerer ACL-Resolver (AD-Gruppen)

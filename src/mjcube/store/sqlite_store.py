@@ -25,7 +25,7 @@ class DocumentStore:
     def __init__(self, db_path: Path) -> None:
         self.db_path = db_path
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(self.db_path)
+        self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._init_schema()
 
@@ -138,7 +138,7 @@ class DocumentStore:
         return out
 
     def search(
-        self, query: str, max_treffer: int = 5, principal: str = "all"
+        self, query: str, max_results: int = 5, principal: str = "all"
     ) -> list[SearchHit]:
         query = (query or "").strip()
         if not query:
@@ -160,7 +160,7 @@ class DocumentStore:
                 ORDER BY score
                 LIMIT ?
                 """,
-                (safe, max(max_treffer * 5, 20)),
+                (safe, max(max_results * 5, 20)),
             ).fetchall()
         except sqlite3.OperationalError:
             # Fallback: LIKE search
@@ -173,7 +173,7 @@ class DocumentStore:
                 WHERE title LIKE ? OR text LIKE ?
                 LIMIT ?
                 """,
-                (like, like, max(max_treffer * 5, 20)),
+                (like, like, max(max_results * 5, 20)),
             ).fetchall()
 
         hits: list[SearchHit] = []
@@ -189,7 +189,7 @@ class DocumentStore:
                     score=float(row["score"] or 0.0),
                 )
             )
-            if len(hits) >= max_treffer:
+            if len(hits) >= max_results:
                 break
         return hits
 

@@ -21,3 +21,5 @@ jobs:
         run: |
           mjcube-ingest --reset
           python -c "from mjcube.store.sqlite_store import DocumentStore; from pathlib import Path; s=DocumentStore(Path('data/index/mjcube.db')); hits=s.search('Hydraulikpumpe', principal='technik'); assert hits, hits; print(hits[0].title); s.close()"
+      - name: MCP smoke (stdio + HTTP)
+        run: python scripts/smoke_mcp.py
