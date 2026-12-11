@@ -117,12 +117,14 @@ The smoke test expects the **Musterfirma** index (it searches for `Hydraulikpump
 .venv/bin/python scripts/smoke_mcp.py            # macOS / Linux
 ```
 
-It starts the server over stdio and over HTTP (with a test token), checks that an HTTP request without a token is rejected, and calls `search` and `list_sources` on both transports. The HTTP server's `INFO` log lines are interleaved; success looks like these lines plus exit code 0:
+It starts the server over stdio and over HTTP (with a test token), checks that an HTTP request without a token is rejected, calls `search` and `list_sources` on both transports, and checks the ACLs (`technik` must not see HR data, an unknown principal must be rejected). The HTTP server's `INFO` log lines are interleaved; success looks like these lines plus exit code 0:
 
 ```
 [stdio] ok: tools=['list_sources', 'search']
+[stdio] ok: ACLs (technik/hr filtered, unknown principal rejected)
 [http] ok: request without token rejected (401)
 [http] ok: tools=['list_sources', 'search']
+[http] ok: ACLs (technik/hr filtered, unknown principal rejected)
 all smoke tests passed
 ```
 
@@ -176,7 +178,7 @@ A small developer UI for trying tools without an AI host. Start the HTTP server 
 .\.venv\Scripts\python scripts\mcp_test_ui.py
 ```
 
-Open [http://127.0.0.1:8765/](http://127.0.0.1:8765/). The UI loads tools from the MCP endpoint, lets you edit JSON arguments, inspect `inputSchema`, copy a client/curl snippet, and run `call_tool` with latency in the response panel (`Ctrl+Enter`). It targets `http://127.0.0.1:8000/mcp` by default; use `--mcp-url` or `MJCUBE_MCP_URL` for another server, and set `MJCUBE_HTTP_TOKEN` if that server requires a token.
+Open [http://127.0.0.1:8765/](http://127.0.0.1:8765/). The UI loads tools from the MCP endpoint, lets you edit JSON arguments, inspect `inputSchema`, copy a client/curl snippet, and run `call_tool` with latency in the response panel (`Ctrl+Enter`). It targets `http://127.0.0.1:8000/mcp` by default; use `--mcp-url` or `MJCUBE_MCP_URL` for another server, and set `MJCUBE_HTTP_TOKEN` if that server requires a token. The playground only listens on loopback. The token is sent only to the configured `--mcp-url`. The endpoint field in the UI can switch to other `localhost` servers (without the token), but not to remote hosts. Requests from other websites are rejected.
 
 ![MJCube MCP playground — search tool with JSON args and structured response](docs/images/mcp-playground.png)
 
@@ -239,7 +241,7 @@ For a server on your own machine, use `http://127.0.0.1:8000/mcp` (no token need
 
 ### Verify in Cursor
 
-Ask the agent, for example: *"Use the mjcube search tool to find documents about Hydraulikpumpe."* It should call `search` and return passages from `technik/produkt_hydraulik.md`. Asking it to call `list_sources` should list the five sample documents.
+Ask the agent, for example: *"Use the mjcube search tool with principal technik to find documents about Hydraulikpumpe."* It should call `search` and return passages from `technik/produkt_hydraulik.md`. Without a principal, the tools use `all`, which only sees public documents (in the sample: just `README.md`), so the same search returns nothing. Asking for `list_sources` as `technik` should list three documents: `README.md` and the two `technik/` files.
 
 ## MCP tools and resources
 
@@ -249,7 +251,7 @@ Ask the agent, for example: *"Use the mjcube search tool to find documents about
 | `list_sources(principal="all")` | tool | List indexed documents the principal may read |
 | `kb://document/{doc_id}` | resource | Full text of one document |
 
-All tools are read-only, and every call is written to the audit log. `principal` is one of the sample roles from `acls.json` (`all`, `vertrieb`, `technik`, `hr`, `gf`). In stage 1 the caller supplies the principal, so ACL filtering is advisory; see the known limitations in [`docs/mcp-server.md`](docs/mcp-server.md#known-limitations-stage-1).
+All tools are read-only, and every call is written to the audit log. `principal` must be a role named in the indexed `acls.json` (`all`, `vertrieb`, `technik`, `hr`, `gf` in both corpora). Unknown or misspelled principals (for example `Technik`) are rejected with an error, not treated as `all`. A role sees the documents whose ACL lists it, plus public documents (ACL contains `all`). There is no superuser. In the Musterfirma sample each role sees only its own folder, and `gf` sees everything because every ACL lists it. In stage 1 the caller supplies the principal, so ACL filtering is advisory. See [ACLs and principals](docs/mcp-server.md#acls-and-principals) for the details.
 
 ## Environment variables
 
@@ -268,6 +270,8 @@ CLI flags win over environment variables. Never commit tokens or `.env` files (`
 
 - **`py` is not recognized** (Windows): reinstall Python with the py launcher, or use `python` instead of `py -3`.
 - **`ensurepip is not available`** (Debian/Ubuntu): `sudo apt install python3-venv` (or `python3.12-venv`), delete `.venv`, and retry.
+- **`search` finds nothing, but the document exists**: you are probably searching as `all`, which only sees public documents. Pass the right role, e.g. `principal: "technik"`.
+- **`unknown principal '...'`**: the principal is not named in the indexed `acls.json`. Principals are case-sensitive; the error lists the valid ones.
 - **`search` and `list_sources` return empty lists**: the index is empty. Run `mjcube-ingest --reset`. The server also prints `mjcube: warning: index ... is empty` on stderr at startup (visible in Cursor's MCP log).
 - **`mjcube-ingest: error: --root ... is not a folder`**: relative paths are resolved from your current directory; run from the repo root or pass an absolute path.
 - **Smoke test fails after indexing `data/authentic`**: the smoke test expects the Musterfirma sample; re-run `mjcube-ingest --reset`.

@@ -10,6 +10,13 @@ from mjcube.pipeline.chunk import chunk_text
 from mjcube.pipeline.normalize import normalize_document
 
 
+PUBLIC_PRINCIPAL = "all"
+
+
+class UnknownPrincipalError(ValueError):
+    """Raised for a principal that appears in no ACL of the index."""
+
+
 @dataclass
 class SearchHit:
     doc_id: str
@@ -100,7 +107,21 @@ class DocumentStore:
         self._conn.commit()
         return doc_id
 
+    def known_principals(self) -> set[str]:
+        """Principals named in any ACL of the index, plus the public principal."""
+        rows = self._conn.execute("SELECT DISTINCT principal FROM acls").fetchall()
+        return {row[0] for row in rows} | {PUBLIC_PRINCIPAL}
+
+    def check_principal(self, principal: str) -> None:
+        known = self.known_principals()
+        if principal not in known:
+            raise UnknownPrincipalError(
+                f"unknown principal {principal!r}; known principals in this index: "
+                + ", ".join(sorted(known))
+            )
+
     def get_document(self, doc_id: str, principal: str = "all") -> dict | None:
+        self.check_principal(principal)
         cur = self._conn.cursor()
         row = cur.execute(
             "SELECT * FROM documents WHERE doc_id = ?", (doc_id,)
@@ -120,6 +141,7 @@ class DocumentStore:
         }
 
     def list_sources(self, principal: str = "all") -> list[dict]:
+        self.check_principal(principal)
         cur = self._conn.cursor()
         rows = cur.execute(
             "SELECT doc_id, source_id, title, acls_json FROM documents ORDER BY source_id"
@@ -140,6 +162,7 @@ class DocumentStore:
     def search(
         self, query: str, max_results: int = 5, principal: str = "all"
     ) -> list[SearchHit]:
+        self.check_principal(principal)
         query = (query or "").strip()
         if not query:
             return []
@@ -194,14 +217,12 @@ class DocumentStore:
         return hits
 
     def _allowed(self, doc_id: str, principal: str) -> bool:
-        if principal in ("all", "admin", "gf"):
-            # gf/admin see everything in demo; "all" means public demo principal
-            if principal in ("admin", "gf"):
-                return True
+        # A document is readable if its ACL names the principal or the public principal "all".
+        # There is no superuser: gf sees a document only if acls.json lists gf for it.
         cur = self._conn.cursor()
         row = cur.execute(
-            "SELECT 1 FROM acls WHERE doc_id = ? AND principal IN (?, 'all') LIMIT 1",
-            (doc_id, principal),
+            "SELECT 1 FROM acls WHERE doc_id = ? AND principal IN (?, ?) LIMIT 1",
+            (doc_id, principal, PUBLIC_PRINCIPAL),
         ).fetchone()
         return row is not None
 

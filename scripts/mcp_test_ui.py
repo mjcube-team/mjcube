@@ -12,6 +12,7 @@ import json
 import os
 import time
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx2
 import uvicorn
@@ -23,6 +24,7 @@ from starlette.responses import HTMLResponse, JSONResponse
 from starlette.routing import Route
 
 DEFAULT_MCP = os.environ.get("MJCUBE_MCP_URL", "http://127.0.0.1:8000/mcp")
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 PAGE = r"""<!DOCTYPE html>
 <html lang="de">
@@ -513,9 +515,40 @@ PAGE = r"""<!DOCTYPE html>
 """
 
 
-def _token_headers() -> dict[str, str] | None:
+def _token_headers(mcp_url: str, default_mcp_url: str) -> dict[str, str] | None:
+    # The token belongs to the configured server only; never send it to a URL from a request.
     token = os.environ.get("MJCUBE_HTTP_TOKEN")
-    return {"Authorization": f"Bearer {token}"} if token else None
+    if not token or mcp_url != default_mcp_url:
+        return None
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _is_loopback_url(url: str) -> bool:
+    parts = urlsplit(url)
+    return parts.scheme in ("http", "https") and parts.hostname in LOOPBACK_HOSTS
+
+
+def _target_url(body: dict[str, Any], default_mcp_url: str) -> str | None:
+    """MCP endpoint for this request: the configured one, or another loopback endpoint."""
+    mcp_url = str(body.get("mcp_url") or default_mcp_url)
+    if mcp_url == default_mcp_url or _is_loopback_url(mcp_url):
+        return mcp_url
+    return None
+
+
+def _reject_untrusted(request: Request, allowed_hosts: set[str]) -> JSONResponse | None:
+    """Block cross-site and DNS-rebinding requests that could drive the proxy."""
+    content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if content_type != "application/json":
+        # Browsers send text/plain cross-site without a CORS preflight; JSON forces one.
+        return JSONResponse({"error": "Content-Type must be application/json"}, status_code=415)
+    host = request.headers.get("host", "")
+    if host not in allowed_hosts:
+        return JSONResponse({"error": f"Host {host!r} not allowed"}, status_code=403)
+    origin = request.headers.get("origin")
+    if origin is not None and origin != f"http://{host}":
+        return JSONResponse({"error": f"Origin {origin!r} not allowed"}, status_code=403)
+    return None
 
 
 def _tool_dict(t: Any) -> dict[str, Any]:
@@ -531,21 +564,46 @@ def _tool_dict(t: Any) -> dict[str, Any]:
     }
 
 
-async def _with_client(mcp_url: str, fn):  # type: ignore[no-untyped-def]
-    headers = _token_headers()
+async def _with_client(mcp_url: str, default_mcp_url: str, fn):  # type: ignore[no-untyped-def]
+    headers = _token_headers(mcp_url, default_mcp_url)
     async with httpx2.AsyncClient(headers=headers, timeout=60.0) as http:
         async with Client(streamable_http_client(mcp_url, http_client=http)) as client:
             return await fn(client)
 
 
-def build_app(default_mcp_url: str) -> Starlette:
+def build_app(default_mcp_url: str, port: int = 8765) -> Starlette:
+    allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
+
+    async def parse(request: Request) -> tuple[dict[str, Any], str] | JSONResponse:
+        rejected = _reject_untrusted(request, allowed_hosts)
+        if rejected:
+            return rejected
+        try:
+            body = await request.json()
+        except ValueError:
+            return JSONResponse({"error": "invalid JSON body"}, status_code=400)
+        if not isinstance(body, dict):
+            return JSONResponse({"error": "JSON body must be an object"}, status_code=400)
+        mcp_url = _target_url(body, default_mcp_url)
+        if mcp_url is None:
+            return JSONResponse(
+                {
+                    "error": "mcp_url must be the configured endpoint or a loopback URL; "
+                    "restart the playground with --mcp-url to target another server"
+                },
+                status_code=403,
+            )
+        return body, mcp_url
+
     async def home(_: Request) -> HTMLResponse:
         html = PAGE.replace("__MCP_URL__", json.dumps(default_mcp_url))
         return HTMLResponse(html)
 
     async def api_tools(request: Request) -> JSONResponse:
-        body = await request.json()
-        mcp_url = body.get("mcp_url") or default_mcp_url
+        parsed = await parse(request)
+        if isinstance(parsed, JSONResponse):
+            return parsed
+        _, mcp_url = parsed
         t0 = time.perf_counter()
         try:
 
@@ -553,7 +611,7 @@ def build_app(default_mcp_url: str) -> Starlette:
                 tools = await client.list_tools()
                 return {"tools": [_tool_dict(t) for t in tools.tools]}
 
-            data = await _with_client(mcp_url, work)
+            data = await _with_client(mcp_url, default_mcp_url, work)
             data["mcp_url"] = mcp_url
             data["elapsed_ms"] = round((time.perf_counter() - t0) * 1000, 1)
             return JSONResponse(data)
@@ -564,8 +622,10 @@ def build_app(default_mcp_url: str) -> Starlette:
             )
 
     async def api_call(request: Request) -> JSONResponse:
-        body = await request.json()
-        mcp_url = body.get("mcp_url") or default_mcp_url
+        parsed = await parse(request)
+        if isinstance(parsed, JSONResponse):
+            return parsed
+        body, mcp_url = parsed
         tool = body.get("tool")
         arguments = body.get("arguments") or {}
         if not tool:
@@ -586,7 +646,7 @@ def build_app(default_mcp_url: str) -> Starlette:
                     payload["content"] = _serialize(result.content)
                 return payload
 
-            data = await _with_client(mcp_url, work)
+            data = await _with_client(mcp_url, default_mcp_url, work)
             data["elapsed_ms"] = round((time.perf_counter() - t0) * 1000, 1)
             data["mcp_url"] = mcp_url
             status = 200 if not data.get("is_error") else 502
@@ -625,9 +685,14 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--mcp-url", default=DEFAULT_MCP)
     args = parser.parse_args()
+    if args.host not in LOOPBACK_HOSTS:
+        # The playground has no auth of its own and can use MJCUBE_HTTP_TOKEN.
+        parser.error(f"--host {args.host} is not a loopback address; the playground is local-only")
     print(f"UI  http://{args.host}:{args.port}/")
     print(f"MCP {args.mcp_url}")
-    uvicorn.run(build_app(args.mcp_url), host=args.host, port=args.port, log_level="info")
+    uvicorn.run(
+        build_app(args.mcp_url, args.port), host=args.host, port=args.port, log_level="info"
+    )
 
 
 if __name__ == "__main__":

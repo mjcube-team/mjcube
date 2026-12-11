@@ -17,7 +17,28 @@ Both transports serve the same tools and resources. New here? Start with the [RE
 | `list_sources` | tool | `principal: str = "all"` | List indexed documents the principal may read |
 | `kb://document/{doc_id}` | resource | – | Full text of one document |
 
-All tools are read-only. Every call is written to the audit log.
+All tools are read-only. Every call is written to the audit log, including calls rejected because of an unknown principal.
+
+## ACLs and principals
+
+Each corpus folder has an `acls.json` that maps a file path, a top-level folder, or `*` (default) to the principals allowed to read it. File entries win over folder entries, and folder entries win over `*`. The store applies these rules on the server side:
+
+- A principal can read a document if the document's ACL lists that principal, or lists `all`. So `all` in an ACL means "public to every principal".
+- The principal `all` itself sees only public documents.
+- There is no superuser or bypass. `gf` (Geschäftsführung) sees a document only because the sample `acls.json` files list `gf` everywhere.
+- Valid principals are the ones named in the indexed ACLs, plus `all`. Anything else, including different capitalization (`Technik`), is rejected with `unknown principal '...'; known principals in this index: ...`.
+
+What the two corpora give each role:
+
+| Principal | Musterfirma (`data/musterfirma`) | Authentic corpus (`data/authentic`) |
+| --- | --- | --- |
+| `all` | `README.md` only | everything (public web content) |
+| `technik` | `README.md`, `technik/*` | everything |
+| `vertrieb` | `README.md`, `vertrieb/*` | everything |
+| `hr` | `README.md`, `hr/*` (incl. `gehaltspolitik.md`) | everything |
+| `gf` | everything | everything |
+
+Use Musterfirma to test ACL filtering. In the authentic corpus every document is public.
 
 ## Configuration
 
@@ -128,10 +149,10 @@ Any MCP client with Streamable HTTP support connects to `http://<server-host>:<p
 .venv/bin/python scripts/smoke_mcp.py            # macOS / Linux
 ```
 
-Requires the Musterfirma index (`mjcube-ingest --reset`); `python scripts/dev.py smoke` does both steps. Starts the server over stdio and over HTTP (with a token), checks that an unauthenticated HTTP request gets `401`, and calls `search` and `list_sources` on both.
+Requires the Musterfirma index (`mjcube-ingest --reset`); `python scripts/dev.py smoke` does both steps. Starts the server over stdio and over HTTP (with a token), checks that an unauthenticated HTTP request gets `401`, calls `search` and `list_sources` on both, and checks the ACLs (`technik` must not see `hr/gehaltspolitik.md`, `hr` must, and an unknown principal must be rejected).
 
 ## Known limitations (stage 1)
 
-- `principal` is supplied by the caller, so ACL filtering is advisory, not enforced per user. Mapping tokens/OAuth identities to principals is the next step.
+- `principal` is supplied by the caller, so ACL filtering is advisory, not enforced per user: any client can pass `principal: "gf"` and read everything `gf` may read, including HR data. Mapping tokens/OAuth identities to principals is the next step.
 - One shared token for all users; no per-user revocation.
-- The document resource always reads as principal `all`.
+- The document resource always reads as principal `all`, so it only returns public documents. Use `search` with a principal for role-restricted content.

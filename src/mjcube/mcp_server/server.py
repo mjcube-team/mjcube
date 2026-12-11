@@ -5,9 +5,10 @@ import threading
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from mjcube.audit.log import AuditLog
-from mjcube.store.sqlite_store import DocumentStore
+from mjcube.store.sqlite_store import DocumentStore, UnknownPrincipalError
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_DB = Path(os.environ.get("MJCUBE_DB", ROOT / "data" / "index" / "mjcube.db"))
@@ -38,14 +39,19 @@ def _get_audit() -> AuditLog:
 
 @mcp.tool()
 def search(query: str, max_results: int = 5, principal: str = "all") -> list[dict]:
-    """Search the company knowledge base and return matching passages (ACL-filtered)."""
+    """Search the company knowledge base and return matching passages (ACL-filtered).
+
+    `principal` must be a role named in the index ACLs (e.g. all, technik, vertrieb, hr, gf);
+    unknown principals are rejected. "all" sees only public documents.
+    """
+    detail: dict = {"query": query, "max_results": max_results}
     with _lock:
-        hits = _get_store().search(query, max_results=max_results, principal=principal)
-        _get_audit().write(
-            "search",
-            principal,
-            {"query": query, "max_results": max_results, "hits": len(hits)},
-        )
+        try:
+            hits = _get_store().search(query, max_results=max_results, principal=principal)
+        except UnknownPrincipalError as exc:
+            _get_audit().write("search", principal, {**detail, "denied": str(exc)})
+            raise ToolError(str(exc)) from exc
+        _get_audit().write("search", principal, {**detail, "hits": len(hits)})
     return [
         {
             "doc_id": h.doc_id,
@@ -60,16 +66,20 @@ def search(query: str, max_results: int = 5, principal: str = "all") -> list[dic
 
 @mcp.tool()
 def list_sources(principal: str = "all") -> list[dict]:
-    """List indexed documents the principal is allowed to read."""
+    """List indexed documents the principal is allowed to read (same principals as `search`)."""
     with _lock:
-        rows = _get_store().list_sources(principal=principal)
+        try:
+            rows = _get_store().list_sources(principal=principal)
+        except UnknownPrincipalError as exc:
+            _get_audit().write("list_sources", principal, {"denied": str(exc)})
+            raise ToolError(str(exc)) from exc
         _get_audit().write("list_sources", principal, {"count": len(rows)})
     return rows
 
 
 @mcp.resource("kb://document/{doc_id}")
 def document(doc_id: str) -> str:
-    """Return the full text of a document (demo: principal=all)."""
+    """Return the full text of a public document (resources read as principal "all")."""
     with _lock:
         doc = _get_store().get_document(doc_id, principal="all")
         _get_audit().write("read_document", "all", {"doc_id": doc_id, "ok": bool(doc)})
