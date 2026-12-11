@@ -239,7 +239,7 @@ For a server on your own machine, use `http://127.0.0.1:8000/mcp` (no token need
 
 ### Verify in Cursor
 
-Ask the agent, for example: *"Use the mjcube search tool to find documents about Hydraulikpumpe."* It should call `search` and return passages from `technik/produkt_hydraulik.md`. Asking it to call `list_sources` should list four documents: with the default principal `all`, the confidential `hr/gehaltspolitik.md` is filtered out (the index holds five files, including `data/musterfirma/README.md`).
+Ask the agent, for example: *"Use the mjcube search tool to find documents about Hydraulikpumpe."* It should call `search` and return passages from `technik/produkt_hydraulik.md`. Asking it to call `list_sources` should list the five sample documents.
 
 ## MCP tools and resources
 
