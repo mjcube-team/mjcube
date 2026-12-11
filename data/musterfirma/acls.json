@@ -1,7 +1,7 @@
 {
-  "*": ["all", "vertrieb", "technik", "hr", "gf"],
+  "*": ["all"],
   "hr": ["hr", "gf"],
   "hr/gehaltspolitik.md": ["hr", "gf"],
-  "vertrieb": ["vertrieb", "gf", "all"],
-  "technik": ["technik", "gf", "all"]
+  "vertrieb": ["vertrieb", "gf"],
+  "technik": ["technik", "gf"]
 }

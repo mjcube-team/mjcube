@@ -11,7 +11,7 @@ Public, redistributable company and industrial knowledge under `data/authentic/`
 | `vertrieb/` | Pricing orientation | Excerpt from SMP `llms-full.txt` |
 | `hr/` | Careers | Excerpt from SMP `llms-full.txt` |
 
-`acls.json` in that folder maps the same principals as Musterfirma (`all`, `vertrieb`, `technik`, `hr`, `gf`).
+`acls.json` in that folder names the same principals as Musterfirma (`all`, `vertrieb`, `technik`, `hr`, `gf`). The content is public web material, so every document's ACL includes `all` and every principal sees all 15 documents. To test ACL filtering, use the Musterfirma sample (see [ACLs and principals](mcp-server.md#acls-and-principals)).
 
 ## Ingest
 

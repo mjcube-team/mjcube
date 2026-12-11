@@ -34,6 +34,16 @@ async def exercise(client: Client, label: str) -> None:
     assert not sources.is_error, f"{label}: {sources}"
     print(f"[{label}] ok: tools={sorted(tools)}")
 
+    technik = await client.call_tool("list_sources", {"principal": "technik"})
+    technik_text = str(technik.structured_content or technik.content)
+    assert not technik.is_error and "produkt_hydraulik" in technik_text, f"{label}: {technik_text}"
+    assert "gehaltspolitik" not in technik_text, f"{label}: technik sees HR data: {technik_text}"
+    hr = await client.call_tool("list_sources", {"principal": "hr"})
+    assert "gehaltspolitik" in str(hr.structured_content or hr.content), f"{label}: {hr}"
+    unknown = await client.call_tool("list_sources", {"principal": "nobody"})
+    assert unknown.is_error, f"{label}: unknown principal was not rejected: {unknown}"
+    print(f"[{label}] ok: ACLs (technik/hr filtered, unknown principal rejected)")
+
 
 async def smoke_stdio() -> None:
     params = StdioServerParameters(
