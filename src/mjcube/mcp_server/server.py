@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import threading
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
@@ -8,12 +10,16 @@ from mjcube.audit.log import AuditLog
 from mjcube.store.sqlite_store import DocumentStore
 
 ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_DB = ROOT / "data" / "index" / "mjcube.db"
-DEFAULT_AUDIT = ROOT / "data" / "index" / "audit.jsonl"
+DEFAULT_DB = Path(os.environ.get("MJCUBE_DB", ROOT / "data" / "index" / "mjcube.db"))
+DEFAULT_AUDIT = Path(
+    os.environ.get("MJCUBE_AUDIT_LOG", ROOT / "data" / "index" / "audit.jsonl")
+)
 
 mcp = MCPServer("MJCube")
 _store: DocumentStore | None = None
 _audit: AuditLog | None = None
+# Sync tools run in worker threads; one shared SQLite connection must be serialized.
+_lock = threading.Lock()
 
 
 def _get_store() -> DocumentStore:
@@ -31,15 +37,15 @@ def _get_audit() -> AuditLog:
 
 
 @mcp.tool()
-def suche(frage: str, max_treffer: int = 5, nutzer: str = "all") -> list[dict]:
-    """Durchsucht die Firmen-Wissensbasis und liefert passende Textstellen (ACL-gefiltert)."""
-    store = _get_store()
-    hits = store.search(frage, max_treffer=max_treffer, principal=nutzer)
-    _get_audit().write(
-        "suche",
-        nutzer,
-        {"frage": frage, "max_treffer": max_treffer, "treffer": len(hits)},
-    )
+def search(query: str, max_results: int = 5, principal: str = "all") -> list[dict]:
+    """Search the company knowledge base and return matching passages (ACL-filtered)."""
+    with _lock:
+        hits = _get_store().search(query, max_results=max_results, principal=principal)
+        _get_audit().write(
+            "search",
+            principal,
+            {"query": query, "max_results": max_results, "hits": len(hits)},
+        )
     return [
         {
             "doc_id": h.doc_id,
@@ -53,21 +59,23 @@ def suche(frage: str, max_treffer: int = 5, nutzer: str = "all") -> list[dict]:
 
 
 @mcp.tool()
-def list_quellen(nutzer: str = "all") -> list[dict]:
-    """Listet indexierte Dokumente, die der Nutzer lesen darf."""
-    rows = _get_store().list_sources(principal=nutzer)
-    _get_audit().write("list_quellen", nutzer, {"count": len(rows)})
+def list_sources(principal: str = "all") -> list[dict]:
+    """List indexed documents the principal is allowed to read."""
+    with _lock:
+        rows = _get_store().list_sources(principal=principal)
+        _get_audit().write("list_sources", principal, {"count": len(rows)})
     return rows
 
 
-@mcp.resource("kb://dokument/{doc_id}")
-def dokument(doc_id: str) -> str:
-    """Liefert den Volltext eines Dokuments (Demo: principal=all)."""
-    doc = _get_store().get_document(doc_id, principal="all")
-    _get_audit().write("resource_dokument", "all", {"doc_id": doc_id, "ok": bool(doc)})
+@mcp.resource("kb://document/{doc_id}")
+def document(doc_id: str) -> str:
+    """Return the full text of a document (demo: principal=all)."""
+    with _lock:
+        doc = _get_store().get_document(doc_id, principal="all")
+        _get_audit().write("read_document", "all", {"doc_id": doc_id, "ok": bool(doc)})
     if not doc:
-        return f"Dokument nicht gefunden oder keine Berechtigung: {doc_id}"
-    return f"# {doc['title']}\n\nQuelle: {doc['source_id']}\n\n{doc['text']}"
+        return f"Document not found or access denied: {doc_id}"
+    return f"# {doc['title']}\n\nSource: {doc['source_id']}\n\n{doc['text']}"
 
 
 def run() -> None:

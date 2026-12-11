@@ -15,6 +15,7 @@ dependencies = [
 [project.scripts]
 mjcube-ingest = "mjcube.cli:ingest_main"
 mjcube-mcp = "mjcube.cli:mcp_main"
+mjcube-mcp-http = "mjcube.cli:mcp_http_main"
 
 [build-system]
 requires = ["hatchling"]

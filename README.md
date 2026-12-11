@@ -9,7 +9,7 @@ Quelle der Architektur: Team-Wissensgrundlage Stufe 1 (*MCP, RAG und Datenräume
 ```
 Quellen → Konnektoren → Extraktion → Normalisierung (+ ACL)
        → Chunking / Index (FTS) → Speicher
-       → MCP-Server (suche, Dokument-Ressourcen, Audit)
+       → MCP-Server (search, Dokument-Ressourcen, Audit; stdio + Streamable HTTP)
 ```
 
 Stufe 1 liefert absichtlich eine **schlanke Basis**:
@@ -19,7 +19,7 @@ Stufe 1 liefert absichtlich eine **schlanke Basis**:
 - Lesende MCP-Tools + Ressourcen, Rechtefilter, Audit-Log
 - Synthetische Testdaten „Musterfirma GmbH“
 
-Optional später: Graph/Drive/ERP-Konnektoren, pgvector, Streamable HTTP + OAuth, EDC-Connector.
+Optional später: Graph/Drive/ERP-Konnektoren, pgvector, OAuth, EDC-Connector.
 
 ## Schnellstart (Windows)
 
@@ -28,22 +28,34 @@ cd C:\Users\maxil\Documents\MjCube
 py -3 -m venv .venv
 .\.venv\Scripts\pip install -e .
 .\.venv\Scripts\mjcube-ingest
-.\.venv\Scripts\mjcube-mcp
+.\.venv\Scripts\mjcube-mcp                   # stdio (lokal)
+.\.venv\Scripts\mjcube-mcp-http --port 8000  # Streamable HTTP (Team-Server)
 ```
+
+Details zu HTTP (Host/Port, Token, Umgebungsvariablen) und Client-Anbindung: [`docs/mcp-server.md`](docs/mcp-server.md).
 
 ## Cursor MCP
 
-In `%USERPROFILE%\.cursor\mcp.json`:
+Remote (HTTP) in `%USERPROFILE%\.cursor\mcp.json`:
 
 ```json
 {
   "mcpServers": {
     "mjcube": {
-      "command": "cmd",
-      "args": [
-        "/c",
-        "C:\\Users\\maxil\\Documents\\MjCube\\.venv\\Scripts\\mjcube-mcp.exe"
-      ]
+      "url": "http://<server-host>:8000/mcp",
+      "headers": { "Authorization": "Bearer ${env:MJCUBE_HTTP_TOKEN}" }
+    }
+  }
+}
+```
+
+Lokal (stdio):
+
+```json
+{
+  "mcpServers": {
+    "mjcube": {
+      "command": "C:\\path\\to\\mjcube\\.venv\\Scripts\\mjcube-mcp.exe"
     }
   }
 }
@@ -55,9 +67,9 @@ Danach: Cursor → Settings → MCP → `mjcube` aktivieren.
 
 | Tool / Ressource | Zweck |
 | --- | --- |
-| `suche(frage, max_treffer?, nutzer?)` | RAG-ähnliche Suche über den Index, ACL-gefiltert |
-| `kb://dokument/{doc_id}` | Volltext eines Dokuments |
-| `list_quellen` | Indexierte Quellen auflisten |
+| `search(query, max_results?, principal?)` | RAG-ähnliche Suche über den Index, ACL-gefiltert |
+| `kb://document/{doc_id}` | Volltext eines Dokuments |
+| `list_sources(principal?)` | Indexierte Quellen auflisten |
 
 Nur **lesende** Aktionen (Prompt-Injection-Risiko begrenzen).
 
