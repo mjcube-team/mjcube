@@ -7,7 +7,7 @@ The MCP server exposes the MJCube index to AI hosts (Cursor, Claude, Copilot, �
 | stdio (default) | Local, one host process per user | `mjcube-mcp` |
 | Streamable HTTP | Shared server for the team / remote hosts | `mjcube-mcp-http` (= `mjcube-mcp --transport http`) |
 
-Both transports serve the same tools and resources.
+Both transports serve the same tools and resources. New here? Start with the [README](../README.md) for setup; the pipeline behind the server is described in [architecture.md](architecture.md).
 
 ## Tools and resources
 
@@ -33,13 +33,18 @@ Every option can be set via CLI flag or environment variable (flag wins).
 | `--allowed-hosts` | `MJCUBE_ALLOWED_HOSTS` | unset | Comma-separated `Host` allowlist, e.g. `mjcube.lan:*,192.168.1.20:*`; enables DNS-rebinding protection |
 | `--allowed-origins` | `MJCUBE_ALLOWED_ORIGINS` | unset | Comma-separated `Origin` allowlist (with `--allowed-hosts`) |
 | `--allow-no-auth` | `MJCUBE_ALLOW_NO_AUTH=1` | off | Permit a non-loopback bind without token (trusted networks only) |
-| – | `MJCUBE_DB` | `data/index/mjcube.db` | SQLite index path |
+| – | `MJCUBE_DB` | `data/index/mjcube.db` | SQLite index path (also the default for `mjcube-ingest --db`) |
 | – | `MJCUBE_AUDIT_LOG` | `data/index/audit.jsonl` | Audit log path |
+| `--mcp-url` (playground) | `MJCUBE_MCP_URL` | `http://127.0.0.1:8000/mcp` | Endpoint used by `scripts/mcp_test_ui.py` |
 
 The token is only read from the environment so it does not show up in process listings.
 On loopback (`127.0.0.1`, `localhost`, `::1`) DNS-rebinding protection is enabled automatically.
 
+At startup the server prints a warning to stderr if the index is empty.
+
 ## Running
+
+Windows (PowerShell):
 
 ```powershell
 .\.venv\Scripts\mjcube-ingest --reset
@@ -55,6 +60,24 @@ $env:MJCUBE_HTTP_TOKEN = "<long random secret>"
 .\.venv\Scripts\mjcube-mcp-http --host 0.0.0.0 --port 8000
 ```
 
+macOS / Linux:
+
+```bash
+.venv/bin/mjcube-ingest --reset
+
+# stdio (local)
+.venv/bin/mjcube-mcp
+
+# HTTP, local only
+.venv/bin/mjcube-mcp-http --port 8000
+
+# HTTP, reachable by the team on the LAN
+export MJCUBE_HTTP_TOKEN="<long random secret>"
+.venv/bin/mjcube-mcp-http --host 0.0.0.0 --port 8000
+```
+
+`python scripts/dev.py stdio|http [flags]` runs the same servers on any OS.
+
 Generate a token, e.g. `python -c "import secrets; print(secrets.token_urlsafe(32))"`, and share it out of band.
 For access over the internet, put the server behind a TLS-terminating reverse proxy (Caddy, nginx) or a VPN such as Tailscale; the server itself speaks plain HTTP.
 
@@ -62,7 +85,7 @@ For access over the internet, put the server behind a TLS-terminating reverse pr
 
 ### Cursor – HTTP
 
-`%USERPROFILE%\.cursor\mcp.json` (or `.cursor/mcp.json` in a project):
+`%USERPROFILE%\.cursor\mcp.json` on Windows, `~/.cursor/mcp.json` on macOS/Linux (or `.cursor/mcp.json` in a project):
 
 ```json
 {
@@ -83,11 +106,13 @@ Set `MJCUBE_HTTP_TOKEN` in the client's environment, or paste the token instead 
 {
   "mcpServers": {
     "mjcube": {
-      "command": "C:\\path\\to\\mjcube\\.venv\\Scripts\\mjcube-mcp.exe"
+      "command": "C:\\Users\\<you>\\mj\\mjcube\\.venv\\Scripts\\mjcube-mcp.exe"
     }
   }
 }
 ```
+
+On macOS/Linux use the absolute path to `.venv/bin/mjcube-mcp`, e.g. `"/Users/<you>/mj/mjcube/.venv/bin/mjcube-mcp"`. Add `"env": { "MJCUBE_DB": "..." }` to use a non-default index.
 
 ### Other clients
 
@@ -96,10 +121,14 @@ Any MCP client with Streamable HTTP support connects to `http://<server-host>:<p
 ## Smoke test
 
 ```powershell
-.\.venv\Scripts\python scripts\smoke_mcp.py
+.\.venv\Scripts\python scripts\smoke_mcp.py      # Windows
 ```
 
-Starts the server over stdio and over HTTP (with a token), checks that an unauthenticated HTTP request gets `401`, and calls `search` and `list_sources` on both.
+```bash
+.venv/bin/python scripts/smoke_mcp.py            # macOS / Linux
+```
+
+Requires the Musterfirma index (`mjcube-ingest --reset`); `python scripts/dev.py smoke` does both steps. Starts the server over stdio and over HTTP (with a token), checks that an unauthenticated HTTP request gets `401`, and calls `search` and `list_sources` on both.
 
 ## Known limitations (stage 1)
 

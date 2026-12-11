@@ -1,7 +1,7 @@
 [project]
 name = "mjcube"
 version = "0.1.0"
-description = "MJCube – interner Datenraum mit Crawler und MCP-Zugang für den deutschen Mittelstand"
+description = "MJCube – internal data space with crawler and MCP access for German SMEs (Mittelstand)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }

@@ -84,7 +84,25 @@ async def smoke_http() -> None:
         proc.wait(timeout=10)
 
 
+def _require_index() -> None:
+    from mjcube.mcp_server.server import DEFAULT_DB
+    from mjcube.store.sqlite_store import DocumentStore
+
+    if DEFAULT_DB.exists():
+        store = DocumentStore(DEFAULT_DB)
+        try:
+            if store.list_sources():
+                return
+        finally:
+            store.close()
+    sys.exit(
+        f"smoke: index {DEFAULT_DB} is missing or empty. "
+        "Run `mjcube-ingest --reset` (Musterfirma sample) first."
+    )
+
+
 async def main() -> None:
+    _require_index()
     await smoke_stdio()
     await smoke_http()
     print("all smoke tests passed")
