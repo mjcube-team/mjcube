@@ -1,42 +1,135 @@
 # MJCube
 
-Interner **Datenraum** für den deutschen Mittelstand: ein Crawler liest Firmendaten ein, baut Index + Metadaten + Rechte auf, und stellt sie über einen **MCP-Server** beliebigen KI-Hosts bereit (Cursor, Claude, Copilot, …).
+MJCube is an internal **data space** for small and mid-sized companies. A crawler ingests company documents, builds a full-text index with metadata and access rights (ACLs), and exposes it to any AI host (Cursor, Claude, Copilot, …) through an **MCP server**.
 
-Quelle der Architektur: Team-Wissensgrundlage Stufe 1 (*MCP, RAG und Datenräume*, 6.12.2026).
+This README is the onboarding page: follow it top to bottom to go from a fresh Windows machine to a working MCP server in Cursor. For transport options, security settings, and client details, see [`docs/mcp-server.md`](docs/mcp-server.md).
 
-## Architektur (Stufe 1)
+## Architecture
 
 ```
-Quellen → Konnektoren → Extraktion → Normalisierung (+ ACL)
-       → Chunking / Index (FTS) → Speicher
-       → MCP-Server (search, Dokument-Ressourcen, Audit; stdio + Streamable HTTP)
+Sources → Connectors → Extraction → Normalization (+ ACL)
+        → Chunking / full-text index (SQLite FTS5) → Store
+        → MCP server (search, document resources, audit log; stdio + Streamable HTTP)
 ```
 
-Stufe 1 liefert absichtlich eine **schlanke Basis**:
+Stage 1 is intentionally lean:
 
-- Filesystem-Konnektor (Musterfirma)
-- SQLite-Volltextsuche (FTS5) als RAG-Ersatz ohne schwere Embedding-Deps
-- Lesende MCP-Tools + Ressourcen, Rechtefilter, Audit-Log
-- Synthetische Testdaten „Musterfirma GmbH“
+- Filesystem connector, fed with the synthetic sample company in `data/musterfirma/` ("Musterfirma GmbH")
+- SQLite FTS5 full-text search instead of embeddings (no heavy dependencies)
+- Read-only MCP tools and resources, ACL filtering, audit log
 
-Optional später: Graph/Drive/ERP-Konnektoren, pgvector, OAuth, EDC-Connector.
+More detail: [`docs/architecture.md`](docs/architecture.md).
 
-## Schnellstart (Windows)
+## Prerequisites
+
+- **Windows 10/11** with PowerShell (the commands below are PowerShell)
+- **Python 3.11 or newer** (CI uses 3.13). Check with `py -3 --version`; install from [python.org](https://www.python.org/downloads/) with the "py launcher" option enabled.
+- **Git**
+- **Cursor** (to use the server from an AI host)
+
+## Setup
+
+Run every command from the **repository root** (the folder that contains `pyproject.toml`).
+
+### 1. Clone
 
 ```powershell
-cd C:\Users\maxil\Documents\MjCube
-py -3 -m venv .venv
-.\.venv\Scripts\pip install -e .
-.\.venv\Scripts\mjcube-ingest
-.\.venv\Scripts\mjcube-mcp                   # stdio (lokal)
-.\.venv\Scripts\mjcube-mcp-http --port 8000  # Streamable HTTP (Team-Server)
+git clone https://github.com/mjcube-team/mjcube.git
+cd mjcube
 ```
 
-Details zu HTTP (Host/Port, Token, Umgebungsvariablen) und Client-Anbindung: [`docs/mcp-server.md`](docs/mcp-server.md).
+You can clone anywhere; the examples below assume `C:\Users\<you>\mj\mjcube`. Replace that path with your own.
 
-## Cursor MCP
+### 2. Create a virtual environment and install
 
-Remote (HTTP) in `%USERPROFILE%\.cursor\mcp.json`:
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python -m pip install --upgrade pip
+.\.venv\Scripts\python -m pip install -e .
+```
+
+This installs MJCube in editable mode plus three commands into `.venv\Scripts\`: `mjcube-ingest`, `mjcube-mcp`, and `mjcube-mcp-http`.
+
+You do not need to activate the venv; the commands below call `.\.venv\Scripts\...` directly. If you prefer to activate it, run `.\.venv\Scripts\Activate.ps1` (if PowerShell blocks scripts: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`).
+
+### 3. Build the index
+
+```powershell
+.\.venv\Scripts\mjcube-ingest --reset
+```
+
+Success looks like one `indexed ...` line per sample document, ending with:
+
+```
+done: 5 documents -> C:\Users\<you>\mj\mjcube\data\index\mjcube.db
+```
+
+The index (`data/index/mjcube.db`) and audit log (`data/index/audit.jsonl`) are created inside the repo and are git-ignored. Re-run this command whenever the source documents change. To index a different folder, pass `--root <folder>`.
+
+### 4. Run the smoke test
+
+```powershell
+.\.venv\Scripts\python scripts\smoke_mcp.py
+```
+
+This starts the server over stdio and over HTTP (with a test token), checks that an HTTP request without a token is rejected, and calls the `search` and `list_sources` tools on both transports. The HTTP server's own `INFO` log lines are interleaved; success looks like these lines plus exit code 0:
+
+```
+[stdio] ok: tools=['list_sources', 'search']
+[http] ok: request without token rejected (401)
+[http] ok: tools=['list_sources', 'search']
+all smoke tests passed
+```
+
+If this passes, your setup is complete.
+
+## Running the MCP server
+
+### stdio (local, single user)
+
+```powershell
+.\.venv\Scripts\mjcube-mcp
+```
+
+The server speaks MCP over stdin/stdout, so it prints nothing and waits for a client. You normally do not start it by hand: Cursor launches it from `mcp.json` (see below). Stop it with `Ctrl+C`.
+
+### Streamable HTTP (shared team server)
+
+Local only (loopback, no token required):
+
+```powershell
+.\.venv\Scripts\mjcube-mcp-http --port 8000
+```
+
+Reachable by the team on the LAN (a token is required for any non-loopback bind):
+
+```powershell
+$env:MJCUBE_HTTP_TOKEN = .\.venv\Scripts\python -c "import secrets; print(secrets.token_urlsafe(32))"
+$env:MJCUBE_HTTP_TOKEN   # share this value with the team out of band, never commit it
+.\.venv\Scripts\mjcube-mcp-http --host 0.0.0.0 --port 8000
+```
+
+The endpoint is `http://<server-host>:8000/mcp`. Clients must send `Authorization: Bearer <token>`. The server speaks plain HTTP; for access over the internet, put it behind a TLS reverse proxy or a VPN (see [`docs/mcp-server.md`](docs/mcp-server.md)). You may need to allow port 8000 in Windows Firewall.
+
+## Connecting Cursor
+
+Edit `%USERPROFILE%\.cursor\mcp.json` (global) or `.cursor\mcp.json` in a project. Use **one** of the two entries below, then open Cursor → **Settings → MCP**, enable `mjcube`, and check that it lists the tools `search` and `list_sources`.
+
+### Option A: stdio (local server)
+
+Cursor starts the server itself. Use the absolute path to your clone and double the backslashes:
+
+```json
+{
+  "mcpServers": {
+    "mjcube": {
+      "command": "C:\\Users\\<you>\\mj\\mjcube\\.venv\\Scripts\\mjcube-mcp.exe"
+    }
+  }
+}
+```
+
+### Option B: HTTP (team server, with token)
 
 ```json
 {
@@ -49,38 +142,44 @@ Remote (HTTP) in `%USERPROFILE%\.cursor\mcp.json`:
 }
 ```
 
-Lokal (stdio):
+`${env:MJCUBE_HTTP_TOKEN}` is read from your user environment. Set it once, then restart Cursor:
 
-```json
-{
-  "mcpServers": {
-    "mjcube": {
-      "command": "C:\\path\\to\\mjcube\\.venv\\Scripts\\mjcube-mcp.exe"
-    }
-  }
-}
+```powershell
+[Environment]::SetEnvironmentVariable("MJCUBE_HTTP_TOKEN", "<token>", "User")
 ```
 
-Danach: Cursor → Settings → MCP → `mjcube` aktivieren.
+For a server on your own machine, use `http://127.0.0.1:8000/mcp`.
 
-## MCP-Tools
+### Verify in Cursor
 
-| Tool / Ressource | Zweck |
-| --- | --- |
-| `search(query, max_results?, principal?)` | RAG-ähnliche Suche über den Index, ACL-gefiltert |
-| `kb://document/{doc_id}` | Volltext eines Dokuments |
-| `list_sources(principal?)` | Indexierte Quellen auflisten |
+Ask the agent, for example: *"Use the mjcube search tool to find documents about Hydraulikpumpe."* It should call `search` and return passages from `technik/produkt_hydraulik.md`. Asking it to call `list_sources` should list the five sample documents.
 
-Nur **lesende** Aktionen (Prompt-Injection-Risiko begrenzen).
+## MCP tools and resources
 
-## Repo-Layout
+| Name | Kind | Purpose |
+| --- | --- | --- |
+| `search(query, max_results=5, principal="all")` | tool | Full-text search over the index, ACL-filtered |
+| `list_sources(principal="all")` | tool | List indexed documents the principal may read |
+| `kb://document/{doc_id}` | resource | Full text of one document |
 
-- `src/mjcube/` – Konnektoren, Pipeline, Store, MCP-Server
-- `data/musterfirma/` – synthetische Firmendokumente
-- `docs/architecture.md` – Architekturkurzfassung
-- `scripts/` – Hilfsskripte
+All tools are read-only, and every call is written to the audit log. `principal` is one of the sample roles from `data/musterfirma/acls.json` (`all`, `vertrieb`, `technik`, `hr`, `gf`). In stage 1 the caller supplies the principal, so ACL filtering is advisory; see the known limitations in [`docs/mcp-server.md`](docs/mcp-server.md).
+
+## Troubleshooting
+
+- **`py` is not recognized**: reinstall Python with the py launcher, or use `python` instead of `py -3`.
+- **`search` and `list_sources` return empty lists**: the index is empty; run `.\.venv\Scripts\mjcube-ingest --reset`.
+- **`Refusing to bind 0.0.0.0 without MJCUBE_HTTP_TOKEN`**: set `$env:MJCUBE_HTTP_TOKEN` in the same PowerShell session before starting the HTTP server.
+- **Cursor shows the server as failed**: check that the `command` path in `mcp.json` exists and uses `\\`, and that the HTTP server is running and reachable.
+
+## Repository layout
+
+- `src/mjcube/` – connectors, pipeline, store, MCP server, CLI
+- `data/musterfirma/` – synthetic sample company documents and ACLs
+- `docs/mcp-server.md` – MCP server reference (transports, configuration, clients)
+- `docs/architecture.md` – architecture summary
+- `scripts/smoke_mcp.py` – end-to-end smoke test
 
 ## Team
 
-Maximilian Leukam · Julian Claßen · Julian Mitterer · Jonas Schröder  
-Universität Passau, B.Sc. Artificial Intelligence
+Maximilian Leukam · Julian Claßen · Julian Mitterer · Jonas Schröder
+University of Passau, B.Sc. Artificial Intelligence
