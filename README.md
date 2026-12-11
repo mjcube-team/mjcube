@@ -66,6 +66,12 @@ done: 5 documents -> C:\Users\<you>\mj\mjcube\data\index\mjcube.db
 
 The index (`data/index/mjcube.db`) and audit log (`data/index/audit.jsonl`) are created inside the repo and are git-ignored. Re-run this command whenever the source documents change. To index a different folder, pass `--root <folder>`.
 
+For a larger **authentic** corpus (public Mittelstand / industrial knowledge from [SMP](https://smp-prototypen.de) and [Machine Schema](https://machineschema.com/), CC BY 4.0), see [`docs/authentic-dataset.md`](docs/authentic-dataset.md):
+
+```powershell
+.\.venv\Scripts\mjcube-ingest --reset --root data\authentic
+```
+
 ### 4. Run the smoke test
 
 ```powershell
@@ -189,6 +195,7 @@ All tools are read-only, and every call is written to the audit log. `principal`
 
 - `src/mjcube/` – connectors, pipeline, store, MCP server, CLI
 - `data/musterfirma/` – synthetic sample company documents and ACLs
+- `data/authentic/` – authentic public Mittelstand/industrial corpus (see [`docs/authentic-dataset.md`](docs/authentic-dataset.md))
 - `docs/mcp-server.md` – MCP server reference (transports, configuration, clients)
 - `docs/architecture.md` – architecture summary
 - `scripts/smoke_mcp.py` – end-to-end smoke test

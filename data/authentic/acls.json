@@ -1,0 +1,8 @@
+{
+  "*": ["all", "vertrieb", "technik", "hr", "gf"],
+  "hr": ["hr", "gf"],
+  "hr/smp-karriere.md": ["hr", "gf", "all"],
+  "vertrieb": ["vertrieb", "gf", "all"],
+  "technik": ["technik", "gf", "all"],
+  "unternehmen": ["all", "vertrieb", "technik", "hr", "gf"]
+}
